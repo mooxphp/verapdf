@@ -1,59 +1,57 @@
 <?php
 
-namespace Moox\Skeleton\Tests;
+declare(strict_types=1);
 
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Moox\Skeleton\SkeletonServiceProvider;
+namespace Moox\VeraPdf\Tests;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Moox\Core\CoreServiceProvider;
+use Moox\VeraPdf\VeraPdfServiceProvider;
+use Orchestra\Testbench\Attributes\WithMigration;
 use Orchestra\Testbench\TestCase as Orchestra;
+use Tests\TestCase as ApplicationTestCase;
 
-class TestCase extends Orchestra
-{
-    protected function setUp(): void
+if (class_exists(Orchestra::class)) {
+    #[WithMigration('laravel')]
+    class TestCase extends Orchestra
     {
-        parent::setUp();
+        use RefreshDatabase;
 
-        Factory::guessFactoryNamesUsing(
-            fn (string $modelName): string => 'VendorName\\Skeleton\\Database\\Factories\\'.class_basename($modelName).'Factory'
-        );
+        protected function setUp(): void
+        {
+            parent::setUp();
+        }
+
+        /**
+         * @return list<class-string>
+         */
+        protected function getPackageProviders($app): array
+        {
+            return [
+                CoreServiceProvider::class,
+                VeraPdfServiceProvider::class,
+            ];
+        }
+
+        protected function getEnvironmentSetUp($app): void
+        {
+            $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+            $app['config']->set('database.default', 'testing');
+            $app['config']->set('session.driver', 'array');
+        }
+
+        protected function defineDatabaseMigrations(): void
+        {
+            $validations = include dirname(__DIR__).'/database/migrations/create_verapdf_validations_table.php.stub';
+            $validations->up();
+
+            $validatables = include dirname(__DIR__).'/database/migrations/create_verapdf_validatables_table.php.stub';
+            $validatables->up();
+        }
     }
-
-    protected function getPackageProviders($app)
+} else {
+    class TestCase extends ApplicationTestCase
     {
-        return [
-            SkeletonServiceProvider::class,
-        ];
-    }
-
-    public function getEnvironmentSetUp($app): void
-    {
-        config()->set('database.default', 'testing');
-
-        /*
-        $migration = include __DIR__.'/../database/migrations/create_skeleton_table.php.stub';
-        $migration->up();
-        */
-    }
-
-    protected function setUpTestUser(): void
-    {
-        /*
-        $this->app['db']->connection()->getSchemaBuilder()->create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('name');
-            $table->string('email')->unique();
-            $table->string('password');
-            $table->timestamps();
-        });
-
-        $user = new class extends User {
-            protected $table = 'users';
-        };
-
-        $user::create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-            'password' => bcrypt('password'),
-        ]);
-        */
+        use RefreshDatabase;
     }
 }
